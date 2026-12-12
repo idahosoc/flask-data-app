@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}DataFlow{% endblock %}</title>
+<style>{{ css|safe }}</style>
+</head>
+<body>
+<header><a href="{{ url_for('index') }}">DataFlow</a><small>Flask asosida ma'lumotlarni qayta ishlash tizimi</small></header>
+<main>
+{% with msgs = get_flashed_messages(with_categories=true) %}
+  {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+{% endwith %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

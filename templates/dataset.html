@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">{{ meta.name }}</h2>
+    <div class="row">
+      <a class="btn gray" href="{{ url_for('download', ds_id=meta.id) }}">CSV yuklab olish</a>
+      <form method="post" action="{{ url_for('delete', ds_id=meta.id) }}" onsubmit="return confirm('O\'chirilsinmi?')">
+        <button class="btn red" type="submit">O'chirish</button></form>
+    </div>
+  </div>
+  <div class="stats" style="margin-top:14px">
+    <div class="stat"><b>{{ summary.rows }}</b>Qatorlar</div>
+    <div class="stat"><b>{{ summary.cols }}</b>Ustunlar</div>
+    <div class="stat"><b>{{ summary.missing }}</b>Bo'sh katakchalar</div>
+    <div class="stat"><b>{{ summary.duplicates }}</b>Takroriy qatorlar</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Ustunlar statistikasi</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Ustun</th><th>Tur</th><th>Bo'sh</th><th>Noyob</th><th>Min</th><th>Max</th><th>O'rtacha</th><th>Mediana</th><th>Std</th></tr>
+    {% for c in summary.columns %}
+    <tr><td>{{ c.name }}</td><td>{{ c.dtype }}</td><td>{{ c.missing }}</td><td>{{ c.unique }}</td>
+      <td>{{ c.min if c.min is not none else '—' }}</td><td>{{ c.max if c.max is not none else '—' }}</td>
+      <td>{{ c.mean if c.mean is not none else '—' }}</td><td>{{ c.median if c.median is not none else '—' }}</td>
+      <td>{{ c.std if c.std is not none else '—' }}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+<div class="card">
+  <h3>Ma'lumotlarni qayta ishlash</h3>
+  <form method="post" action="{{ url_for('process', ds_id=meta.id) }}">
+    <div class="checks">
+      <label><input type="checkbox" name="drop_duplicates"> Takroriy qatorlarni o'chirish</label>
+      <label><input type="checkbox" name="drop_na"> Bo'sh qiymatli qatorlarni o'chirish</label>
+      <label><input type="checkbox" name="strip_text"> Matnlardagi ortiqcha bo'shliqlarni olib tashlash</label>
+      <label>Raqamli bo'sh qiymatlarni to'ldirish:
+        <select name="fill_method"><option value="">— qilinmasin —</option>
+          <option value="mean">O'rtacha bilan</option><option value="median">Mediana bilan</option><option value="zero">Nol bilan</option></select></label>
+    </div>
+    <button class="btn" type="submit">Qayta ishlash (yangi to'plam yaratiladi)</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Guruhlash va diagramma</h3>
+  <div class="row">
+    <label>Guruh: <select id="by">{% for c in columns %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Amal: <select id="func">{% for k, v in funcs.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Ustun: <select id="col">{% for c in numeric %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Tur: <select id="ctype"><option value="bar">Ustunli</option><option value="pie">Doira</option><option value="line">Chiziqli</option></select></label>
+    <button class="btn" type="button" onclick="drawChart()">Qurish</button>
+  </div>
+  <p id="chartmsg" class="muted"></p>
+  <div style="max-width:700px"><canvas id="chart"></canvas></div>
+</div>
+
+<div class="card">
+  <h3>Jadval ({{ total }} qator)</h3>
+  <form method="get" class="row" style="margin-bottom:12px">
+    <input type="text" name="q" value="{{ q }}" placeholder="Qidirish...">
+    <select name="sort"><option value="">Saralash</option>{% for c in columns %}<option {{ 'selected' if c == sort }}>{{ c }}</option>{% endfor %}</select>
+    <select name="order"><option value="asc">O'sish</option><option value="desc" {{ 'selected' if order == 'desc' }}>Kamayish</option></select>
+    <button class="btn" type="submit">Qo'llash</button>
+  </form>
+  <div class="table-wrap"><table>
+    <tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr>
+    {% for r in rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}
+  </table></div>
+  <div class="pager">
+    {% if page > 1 %}<a class="btn gray" href="?q={{ q }}&sort={{ sort }}&order={{ order }}&page={{ page-1 }}">← Oldingi</a>{% endif %}
+    <span>{{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a class="btn gray" href="?q={{ q }}&sort={{ sort }}&order={{ order }}&page={{ page+1 }}">Keyingi →</a>{% endif %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+let chart;
+async function drawChart(){
+  const p = new URLSearchParams({by: by.value, func: func.value, col: col.value});
+  const r = await fetch("{{ url_for('api_aggregate', ds_id=meta.id) }}?" + p);
+  const d = await r.json();
+  const msg = document.getElementById("chartmsg");
+  if(!r.ok){ msg.textContent = d.error; return; }
+  msg.textContent = "";
+  if(chart) chart.destroy();
+  chart = new Chart(document.getElementById("chart"), {
+    type: ctype.value,
+    data: {labels: d.labels, datasets: [{label: func.options[func.selectedIndex].text + " (" + by.value + ")", data: d.values}]},
+  });
+}
+</script>
+{% endblock %}
